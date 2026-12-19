@@ -1,0 +1,23 @@
+{
+  "papers": {
+    "decision": "Check primary text and record a locator. No network client is bundled."
+  },
+  "checker": {
+    "decision": "Compile the exact source, audit its contract and check the axiom set."
+  },
+  "session": {
+    "decision": "Use the local Lean server for repeated edits. Finish with a fresh check."
+  },
+  "replay": {
+    "decision": "Run the matching leanchecker before reusing an object."
+  },
+  "packet": {
+    "decision": "Prepare a bounded local exchange. It is never sent automatically."
+  },
+  "timer": {
+    "decision": "Compare equal inputs, outputs, full wall times and available memory data."
+  },
+  "history": {
+    "decision": "Revisit earlier observations, scope and corrections."
+  }
+}

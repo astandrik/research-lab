@@ -1,0 +1,9 @@
+{
+  "parity": "parity even odd четн нечетн четност",
+  "double": "double doubling twice удво двукрат",
+  "remainder": "mod remainder residue остат модул",
+  "divisibility": "dvd divides divisible делим делит",
+  "equality": "equal equals equality равен",
+  "sum": "sum addition add сложен сумм",
+  "counterexample": "counterexample контрпример"
+}

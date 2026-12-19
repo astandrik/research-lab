@@ -1,0 +1,17 @@
+cff-version: "1.2.0"
+message: "Please cite the exact software version used in your work."
+type: software
+title: "Research Lab"
+version: "0.1.0"
+date-released: "2026-12-19"
+doi: "10.5281/zenodo.25410582"
+authors:
+  - name: "Research Lab Contributors"
+license: MIT
+abstract: "Local software for recording research findings, tracking revisions, retrieving prior evidence and testing trusted Lean 4 proofs with an optional compiler and kernel replay. The distribution includes synthetic examples. It excludes working research records and compiler binaries. OpenAI Codex generated and adapted substantial parts of the software, examples, tests and documentation, prepared the release metadata and ran local checks. Humans set the research goals, scope, attribution and license. See AI_USAGE.md for the division of work, limits of verification and unresolved provenance."
+keywords:
+  - "research software"
+  - "Lean 4"
+  - "formal verification"
+  - "research workflows"
+  - "evidence tracking"

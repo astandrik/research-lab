@@ -1,0 +1,12 @@
+[
+  {
+    "unit": "demo",
+    "path": "examples/demo/Double.lean",
+    "module": "Double",
+    "version": "4.33.1",
+    "tracks": [
+      "double"
+    ],
+    "sha256": "09941a78e2ecfceefc5d2deb6057814166f01adcc79a9722d729ebf61740676e"
+  }
+]

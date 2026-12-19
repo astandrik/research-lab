@@ -1,0 +1,182 @@
+{
+  "start": {
+    "action": "Inspect prior evidence and state one testable question.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "history"
+    ]
+  },
+  "paused": {
+    "action": "Review existing data without starting work or recording notes.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [],
+    "tools": []
+  },
+  "literature": {
+    "action": "Check the primary source and record the relevant passage.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "papers",
+      "history"
+    ]
+  },
+  "proof": {
+    "action": "Identify the smallest unresolved step and assumptions.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "history",
+      "session"
+    ]
+  },
+  "blocked": {
+    "action": "Write down the cause and what would justify a retry.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "history"
+    ]
+  },
+  "lean": {
+    "action": "Inspect the pinned version and declare a target in an isolated trial.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "session",
+      "checker"
+    ]
+  },
+  "statement": {
+    "action": "Compare the exact formula, variables and assumptions.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "checker"
+    ]
+  },
+  "dependencies": {
+    "action": "Confirm each required declaration and version.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "replay"
+    ]
+  },
+  "verify": {
+    "action": "Build again, reimport the result and audit its assumptions.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "checker",
+      "replay"
+    ]
+  },
+  "certificate": {
+    "action": "Check acceptance and at least one altered input.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "replay"
+    ]
+  },
+  "performance": {
+    "action": "Measure a baseline before changing an isolated copy.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "timer"
+    ]
+  },
+  "cpu": {
+    "action": "Compare matched inputs sequentially.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "timer"
+    ]
+  },
+  "gpu": {
+    "action": "Cross-check a small sample with the reference implementation.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "timer"
+    ]
+  },
+  "openresearch": {
+    "action": "Inspect a bounded request and the evidence required to check it.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "packet"
+    ]
+  },
+  "worker": {
+    "action": "Return a scoped finding with its evidence.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "history"
+    ]
+  },
+  "audit": {
+    "action": "Distinguish suggestions, finite tests and checked declarations.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "checker"
+    ]
+  },
+  "publication": {
+    "action": "Review redistribution rights, provenance and author approval.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "history"
+    ]
+  },
+  "retro": {
+    "action": "Record only results that change a future decision.",
+    "stop": "Stop at the agreed scope or any missing authorization.",
+    "skills": [
+      "research-lab"
+    ],
+    "tools": [
+      "history"
+    ]
+  }
+}

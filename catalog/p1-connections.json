@@ -1,0 +1,33 @@
+{
+  "nodes": [
+    {
+      "id": "Q-DOUBLE",
+      "kind": "question",
+      "track": "double",
+      "title": "Is the double of a natural number even?"
+    },
+    {
+      "id": "M-PARITY",
+      "kind": "method",
+      "track": "double",
+      "title": "Parity by arithmetic normalization",
+      "finding": "Normalize a linear remainder with omega.",
+      "theorem": "Demo.double_even",
+      "scope": "Linear arithmetic over natural numbers with modulus two."
+    }
+  ],
+  "links": [
+    {
+      "src": "M-PARITY",
+      "rel": "about",
+      "dst": "Q-DOUBLE",
+      "why": "Eliminates the remainder in this example."
+    },
+    {
+      "src": "M-PARITY",
+      "rel": "about",
+      "dst": "Lcaeef5231cf0f29a884e",
+      "why": "The example illustrates this technique."
+    }
+  ]
+}
