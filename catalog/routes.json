@@ -34,7 +34,8 @@
     ],
     "tools": [
       "history",
-      "session"
+      "session",
+      "agent"
     ]
   },
   "blocked": {
@@ -86,7 +87,8 @@
     ],
     "tools": [
       "checker",
-      "replay"
+      "replay",
+      "agent"
     ]
   },
   "certificate": {
@@ -106,7 +108,8 @@
       "research-lab"
     ],
     "tools": [
-      "timer"
+      "timer",
+      "session"
     ]
   },
   "cpu": {

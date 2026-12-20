@@ -24,9 +24,10 @@ def stop_group(child):
 
 
 class Server:
-    def __init__(self, job, engine=None):
+    def __init__(self, job, engine=None, *, no_delay=False):
         self.job = job
         self.engine = engine
+        self.no_delay = no_delay
         self.uri = job.file.as_uri()
         self.messages = queue.Queue()
         self.counter = self.version = self.skipped = 0
@@ -96,7 +97,10 @@ class Server:
         self.started = time.perf_counter()
         with local(job.folder / "server.stderr").open("ab") as err:
             exe, env = self.engine or (job.runtime.lean, job.runtime.env(job.folder))
-            self.child = subprocess.Popen([exe, "-j1", "--server"],
+            cmd = [exe, "-j1"]
+            if self.no_delay:
+                cmd.append("-Dserver.reportDelayMs=0")
+            self.child = subprocess.Popen([*cmd, "--server"],
                                           cwd=job.folder, env=env,
                                           stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                           stderr=err, start_new_session=True)
@@ -148,6 +152,8 @@ class Server:
                            placeholder=placeholder, errors=len(errors), warnings=len(warnings),
                            fatal=self.fatal, notifications=self.publications, ignored=self.skipped,
                            diagnostics=details)
+        if self.no_delay:
+            self.result["report_delay_ms"] = 0
         log_event(self.job.folder, {k:v for k,v in self.result.items() if k != "diagnostics"})
         return self.result
 

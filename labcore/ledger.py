@@ -16,11 +16,35 @@ KINDS = ("lesson","negative","hypothesis","measurement","blocked","observation",
 OBSTACLES = {"negative","blocked"}
 EVIDENCE_LIMIT = 380
 ROUTES = ROOT/"catalog/routes.json"
-TRACK_ALIASES = {}
+
+
+def topic_key(name):
+    return " ".join(unicodedata.normalize("NFC", name).casefold().split())
+
+
+def track_aliases(cards):
+    """Exact registered full names are optional. Never merge ambiguous titles."""
+    aliases = {}
+    for card in cards:
+        for title in [card["name"], *card.get("aliases", [])]:
+            key = topic_key(title)
+            if key:
+                aliases.setdefault(key, set()).add(card["id"])
+    return {key: next(iter(ids)) for key, ids in aliases.items() if len(ids) == 1}
+
+
+TRACK_ALIASES = track_aliases(load(ROOT / "catalog/tracks.json"))
 
 
 def track_id(name):
-    return TRACK_ALIASES.get(name,name)
+    # All legal 0.1.0 slugs, even ones resembling titles, must retain their identity.
+    if not name or re.fullmatch("[a-z][a-z0-9-]{0,47}", name):
+        return name
+    return TRACK_ALIASES.get(topic_key(name), name)
+
+
+def track_label(name):
+    return label(track_id(name))
 
 
 def clean(value, limit=680):
@@ -64,6 +88,21 @@ def rows():
 
 
 def publish(body, base=PERSONAL):
+    if "orx_result" in body:
+        require(body.get("origin") == "openresearch" and body.get("provenance") == "reported-only"
+                and "replaces" not in body and body.get("kind") in KINDS,
+                "An OpenResearch report cannot replace local evidence")
+        require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}(:[A-Za-z0-9][A-Za-z0-9_.-]{0,63})?",
+                             body["orx_result"]), "Expected a non-sensitive ID or ID:point")
+        folder = local(base)
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # Serialize the lookup and insertion, including reports with different text.
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            return _publish(body, base)
+        finally:
+            os.close(fd)
     if "replaces" not in body:
         return _publish(body,base)
     ref=body["replaces"]
@@ -84,12 +123,14 @@ def _publish(body,base):
     entries={r["id"]:r for r in rows()}
     if key in entries:
         return dict(id=key, created=False)
-    # Historical IDs hash the original spelling. Keep them valid on a retry.
-    for alias,canonical in TRACK_ALIASES.items():
-        if body["track"]==canonical:
-            old_key=entry_id(dict(body,track=alias))
-            if old_key in entries:
-                return dict(id=old_key,created=False)
+    if "orx_result" in body:
+        for ident, row in entries.items():
+            saved = row["data"]
+            if (saved.get("orx_result") == body["orx_result"]
+                    and track_id(saved["track"]) == body["track"]):
+                require(saved.get("input_sha256") == body.get("input_sha256"),
+                        "Input changed. Check lab trail " + ident + " and use a distinct result ID")
+                return dict(id=ident, created=False, review_required=True)
     if "replaces" in body:
         require(body["replaces"]!=key,"Self replacement")
         old=entries.get(body["replaces"],{}).get("data")
@@ -129,7 +170,7 @@ def citation(track,question,finding,scope,next_step,title,url,locator,stage="lit
 
 def note(track,question,finding,scope,next_step,evidence,stage,kind,replaces=None):
     require(kind in KINDS and stage in load(ROUTES),"Unrecognized type or stage")
-    body=dict(track=track_id(label(track)),stage=stage,kind=kind,question=clean(question,320),
+    body=dict(track=track_label(track),stage=stage,kind=kind,question=clean(question,320),
               finding=clean(finding),scope=clean(scope),next=clean(next_step,480),
               evidence=clean(evidence,EVIDENCE_LIMIT))
     if replaces:
@@ -198,7 +239,7 @@ def revision_order(records,ref):
 def lookup(query="",track=None,stage=None,kind=None,limit=5,history=False):
     require(1<=limit<=100,"Use a limit from 1 to 100")
     if track:
-        track=track_id(label(track))
+        track=track_label(track)
     words=keywords(query)
     if stage and words:
         # Filter incidental matches in brief, keeping explicit find and history literal.
@@ -226,7 +267,7 @@ def lookup(query="",track=None,stage=None,kind=None,limit=5,history=False):
             continue
         terms=keywords(note_text(b))
         if not stage:
-            terms.update(keywords(" ".join(b.get(k,"") for k in ("track","evidence","next","work","job"))))
+            terms.update(keywords(" ".join(b.get(k,"") for k in ("track","evidence","next","work","job","orx_result"))))
         overlap=len(words&terms)
         if name and (track_id(name)==track_id(b["track"]) or stage and name in (b.get("job"),b.get("work"))):
             overlap=len(words)
@@ -235,7 +276,8 @@ def lookup(query="",track=None,stage=None,kind=None,limit=5,history=False):
         if stage and not (words or track) and b["stage"]!=stage:
             continue
         score=8*overlap + 2*int(b["stage"]==stage) - int(b["kind"]=="lean-check")
-        hits.append((order.get(row["id"],0) if history else score,row["at"],row["id"],row))
+        exact_result = not stage and not history and query.strip() == b.get("orx_result")
+        hits.append((exact_result,order.get(row["id"],0) if history else score,row["at"],row["id"],row))
     return [r[-1] for r in sorted(hits,reverse=True)[:limit]]
 
 
@@ -262,6 +304,11 @@ def brief(stage,track,query,limit):
     context=automatic(query,track,stage=stage,limit=limit)
     if matches:
         context.pop("fallback",None)
+    if (track and stage not in ("paused", "retro", "publication")
+            and any(item.get("source_track") for group in ("experience", "fallback", "method_leads")
+                    for item in context.get(group, []))):
+        context["use_hint"] = ("Inspect the source with ./lab trail ID. Only after testing in the "
+                               "target track, record the new evidence with --about ID --relation applies.")
     return dict(stage=stage,skills=choose_skills(plan),action=plan["action"],stop=plan["stop"],
                 library=context,
                 tools={k:tools[k]["decision"] for k in plan["tools"]},
@@ -283,7 +330,7 @@ def arguments(sub):
             p.add_argument("--kind",choices=[*KINDS,"paper","lean-check"])
     for name in ("note","paper"):
         p=sub.add_parser(name,help="Record a bounded finding or a verified literature reference")
-        p.add_argument("track",type=label)
+        p.add_argument("track",type=track_label)
         p.add_argument("--stage",choices=phases,default="literature" if name=="paper" else "start")
         for key in ("question","finding","scope","next"):
             p.add_argument("--"+key,required=True)
@@ -300,6 +347,8 @@ def arguments(sub):
                 p.add_argument("--"+key,required=True)
         else:
             p.add_argument("--kind",choices=KINDS,required=True)
+            p.add_argument("--orx-result", metavar="ID[:POINT]",
+                           help="Stable OpenResearch result key within a track. Implies --origin openresearch.")
             p.add_argument("--evidence",required=True,help=f"Source or check, up to {EVIDENCE_LIMIT} characters")
 
 
@@ -309,6 +358,8 @@ def handle(args):
         if args.compact:
             # Keep the first decision small. Full records remain reachable by ID.
             from .terms import short
+            key = "agent" if "agent" in result["tools"] else "session"
+            hint = result["tools"].get(key)
             context=result["library"]
             if context and "unavailable" not in context:
                 context["suggestions"]=[dict(id=s["id"],name=s["name"],lean=s["lean"],
@@ -329,6 +380,8 @@ def handle(args):
                         notes=[] if evidence else [dict(id=r["id"],kind=r["data"]["kind"],
                            question=r["data"]["question"]) for r in result["notes"][:2]],
                         catalog_only=[a["id"] for a in result["catalog_only"][:2]])
+            if hint:
+                result["tools"] = {key: hint}
         return result
     if args.cmd in ("find","history"):
         return lookup(args.query,args.track,kind=args.kind,limit=args.limit,history=args.cmd=="history")
@@ -338,10 +391,15 @@ def handle(args):
     else:
         body=note(*basic,args.evidence,args.stage,args.kind,args.replaces)
     from .experience import bind
-    if args.origin:
-        body.update(origin=args.origin)
-        if args.origin=="openresearch":
-            body["provenance"]="reported-only"
+    origin = args.origin
+    if args.cmd == "note" and getattr(args, "orx_result", None) is not None:
+        require(origin in (None, "openresearch"), "An OpenResearch result cannot claim another origin")
+        body["orx_result"] = args.orx_result
+        origin = "openresearch"
+    if origin:
+        body.update(origin=origin)
+        if origin == "openresearch":
+            body["provenance"] = "reported-only"
     if args.input_sha256:
         require(re.fullmatch("[a-f0-9]{64}",args.input_sha256),"Expected a SHA-256 digest")
         body["input_sha256"]=args.input_sha256

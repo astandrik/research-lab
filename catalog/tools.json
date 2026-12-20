@@ -6,7 +6,7 @@
     "decision": "Compile the exact source, audit its contract and check the axiom set."
   },
   "session": {
-    "decision": "Use the local Lean server for repeated edits. Finish with a fresh check."
+    "decision": "Use --once for one check or a single LSP session until finish for edits. Profile costly tactics with leanprof elab --compact --heartbeats. Prefer an open Lean Beam MCP session for independent branches. Check that goals are empty and verify the whole file."
   },
   "replay": {
     "decision": "Run the matching leanchecker before reusing an object."
@@ -19,5 +19,8 @@
   },
   "history": {
     "decision": "Revisit earlier observations, scope and corrections."
+  },
+  "agent": {
+    "decision": "For repeated edits to one trusted Lean file, use `./lab agent --source \"$FILE\" --target \"$FULL_NAME\" --project \"$PROJECT\" --replay`. Edit the trial copy, then send finish."
   }
 }

@@ -6,15 +6,15 @@
       "name": "Research Lab Contributors"
     }
   ],
-  "description": "<p>Local software for recording research findings, tracking revisions, retrieving prior evidence and testing trusted Lean 4 proofs with an optional compiler and kernel replay. The distribution includes synthetic examples. It excludes working research records and compiler binaries.</p><p>OpenAI Codex generated and adapted substantial parts of the software, examples, tests and documentation, prepared the release metadata and ran local checks. Humans set the research goals, scope, attribution and license. See AI_USAGE.md for the division of work, limits of verification and unresolved provenance.</p>",
-  "version": "0.1.0",
+  "description": "<p>Offline notebook for researchers and agents. It retrieves prior evidence and method suggestions across tracks, preserves corrections and retry conditions, and checks trusted Lean proofs in isolated trials. External reports can carry a stable result key. Synthetic examples and tests are included. OpenAI Codex generated and adapted substantial parts of the code, examples, tests, documentation and release metadata. See AI_USAGE.md for the roles of the maintainer and the AI and the limits of verification.</p>",
+  "version": "0.2.0",
   "keywords": [
     "research software",
     "Lean 4",
-    "formal verification",
-    "research workflows",
-    "evidence tracking"
+    "evidence tracking",
+    "reproducibility",
+    "research methods"
   ],
   "license": "mit",
-  "language": "eng"
+  "access_right": "open"
 }

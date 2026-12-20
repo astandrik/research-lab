@@ -11,7 +11,7 @@ import re
 from .core import ROOT, Runtime, STATE, Job, canonical, label, load, local, require, sha
 from .terms import short,terms,pattern
 from .p1_parse import scan
-from . import ledger, library
+from . import ledger, library, method_search
 
 CONNECTIONS=ROOT/"catalog/p1-connections.json"
 RELATIONS={"about","tests","motivates","limits","applies","cites","alternative","prerequisite","derived-from"}
@@ -235,6 +235,49 @@ def methods(query="",track=None,limit=5):
     return [m for _,_,m in sorted(scored,reverse=True)[:limit]]
 
 
+def question_terms(text):
+    # Keep compound identifiers intact. Separate numbers such as 10 and 61 are weak signals.
+    identifiers = set(re.findall(r"\b(?:\d+_\d+|[a-z]+\d{3,}|[a-z]{3,}(?:\.[a-z]{3,})+)\b",text.casefold()))
+    words = ledger.topic_words(ledger.keywords(text))
+    roots = {word[:6] for word in words if len(word)>=6 and word.isalpha()}
+    return identifiers, roots
+
+
+def question_leads(query, track, stage, candidates, limit):
+    """Only suggest questions for inspection. Never infer a fact or change a track."""
+    ids, roots = question_terms(query)
+    if not ids and len(roots)<2:
+        return []
+    ranked = []
+    for key,when,topic,b in candidates:
+        other,words = question_terms(b["question"])
+        shared = len(ids & other)
+        overlap = len(roots & words)
+        if not shared and (overlap<2 or (ids and other)):
+            continue
+        score = (shared, overlap, stage==b["stage"])
+        ranked.append((score,datetime.fromisoformat(when),key,topic,b))
+    if any(row[3]==track for row in ranked):
+        ranked = [row for row in ranked if row[3]==track]
+    if len({row[3] for row in ranked}) != 1:
+        return []
+    return [dict(id=k,kind=b["kind"],question=short(b["question"],160),
+                 **({"source_track":topic} if topic!=track else {}))
+            for _,_,k,topic,b in sorted(ranked,reverse=True)[:min(2,limit)]]
+
+
+def available_notes(records,track):
+    for key,row in records.items():
+        obj=row["data"]
+        if obj["kind"]=="lean-check" or (obj.get("track")=="lab-tests" and track!="lab-tests"):
+            continue
+        if obj.get("links") and not any(x["dst"] in records or
+               re.fullmatch(r"L[0-9a-f]{20}|Q-.+|O-.+|E-.+|M-.+|P\d+",x["dst"]) for x in obj["links"]):
+            continue
+        topic=ledger.track_id(obj["track"])
+        yield key,row["at"],topic,obj
+
+
 def summary(db,query="",track=None,version=None,formula="",limit=3,exclude=None,stage="lean"):
     track=ledger.track_id(track)
     records=current()
@@ -250,21 +293,20 @@ def summary(db,query="",track=None,version=None,formula="",limit=3,exclude=None,
     connected={n["id"]:n for n in direct["nodes"] if n["id"] not in ids}
     notes=[]
     fallback=[]
+    questions=[]
     transfers=[]
     keywords,tags=terms(query+" "+formula)
     keywords=ledger.topic_words(keywords)
     name=query.strip().casefold()
-    for key,row in records.items():
-        obj=row["data"]
-        if obj["kind"]=="lean-check" or (obj.get("track")=="lab-tests" and track!="lab-tests"):
-            continue
-        if obj.get("links") and not any(x["dst"] in records or
-               re.fullmatch(r"L[0-9a-f]{20}|Q-.+|O-.+|E-.+|M-.+|P\d+",x["dst"]) for x in obj["links"]):
-            continue
-        topic=ledger.track_id(obj["track"])
+    query_topic=ledger.track_id(name)
+    for key,when,topic,obj in available_notes(records,track):
         same=track and topic==track
+        if (query and stage not in ("paused","retro","publication")
+                and obj["kind"] not in ("hypothesis","question","checkpoint")
+                and obj.get("provenance")!="reported-only" and "association" not in obj):
+            questions.append((key,when,topic,obj))
         outside=track and not same and key not in connected
-        named=bool(name) and (ledger.track_id(name)==topic or name in (obj.get("title","").casefold(),obj["question"].casefold()))
+        named=bool(name) and (query_topic==topic or name in (obj.get("title","").casefold(),obj["question"].casefold()))
         words,patches=terms(ledger.note_text(obj))
         common=keywords.intersection(words)
         if outside:
@@ -283,7 +325,7 @@ def summary(db,query="",track=None,version=None,formula="",limit=3,exclude=None,
                     and (stage=="start" or stage==obj["stage"])
                     and obj["kind"] not in ("hypothesis","question","checkpoint")
                     and obj.get("provenance")!="reported-only" and "association" not in obj):
-                fallback.append((datetime.fromisoformat(row["at"]),key,obj))
+                fallback.append((datetime.fromisoformat(when),key,obj))
             continue
         if not query and not formula and not (same or stage==obj["stage"]):
             continue
@@ -292,7 +334,7 @@ def summary(db,query="",track=None,version=None,formula="",limit=3,exclude=None,
         # Prioritize direct matches for this step over indirect hints from suggested lemmas.
         direct_match=len(common)>=2 and (stage=="start" or stage==obj["stage"])
         candidates=transfers if outside else notes
-        candidates.append(((named,direct_match,score),row["at"],key,obj))
+        candidates.append(((named,direct_match,score),when,key,obj))
     if not notes and transfers:
         notes.append(max(transfers))
     picked=[]
@@ -313,10 +355,17 @@ def summary(db,query="",track=None,version=None,formula="",limit=3,exclude=None,
                               if k in ("id","name","module","verification","statement","lean","contract","unit")}
                              for r in results],experience=picked,
                 linked=[n["id"] for n in direct["nodes"] if n["id"] not in ids and n["id"] not in records][:8])
-    # These are leads in the same track, not matched findings.
-    if fallback and not picked:
+    # Prefer a content match to the existing same-track, same-stage recency fallback.
+    leads = question_leads(query,track,stage,questions,limit) if not picked and questions else []
+    if leads:
+        result["fallback"] = leads
+    elif fallback and not picked:
         result["fallback"]=[dict(id=k,kind=b["kind"],question=short(b["question"],160))
                             for _,k,b in sorted(fallback,reverse=True)[:min(2,limit)]]
+    omit={r["id"] for r in picked + result.get("fallback",[])}
+    leads=method_search.leads(query,track,stage,questions,omit,limit)
+    if leads:
+        result["method_leads"]=leads
     return result
 
 
@@ -347,12 +396,14 @@ def arguments(sub):
     rel.add_argument("source")
     rel.add_argument("relation",choices=sorted(RELATIONS))
     rel.add_argument("target")
-    rel.add_argument("--track",type=label,required=True)
+    rel.add_argument("--track",type=ledger.track_label,required=True)
     rel.add_argument("--reason",required=True)
     rel.add_argument("--replaces")
     method=sub.add_parser("methods",help="Short mathematical approaches tied to named Lean declarations")
     method.add_argument("query",nargs="?",default="")
     method.add_argument("--track")
+    method.add_argument("--cross", action="store_true",
+                        help="Suggest up to two checks from other tracks for a specific obstacle")
     method.add_argument("--limit",type=int,default=5)
     sub.add_parser("library",help="Show indexed sources and evidence counts")
     q=sub.add_parser("search",help="Look up names, mathematical terms and/or Lean types")
@@ -380,6 +431,12 @@ def arguments(sub):
 
 def handle(args):
     if args.cmd=="methods":
+        if args.cross:
+            require(args.track and args.query.strip() and 1 <= args.limit <= 20,
+                    "Use methods --cross --track TOPIC 'specific obstacle' and a limit of 1 to 20")
+            track = ledger.track_label(args.track)
+            return method_search.leads(args.query, track, "blocked",
+                                       list(available_notes(current(), track)), (), args.limit)
         return methods(args.query,args.track,args.limit)
     with library.opened() as db:
         if args.cmd=="relate":

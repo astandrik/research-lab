@@ -2,6 +2,7 @@
 import argparse
 from contextlib import ExitStack
 import json
+import os
 from pathlib import Path
 import signal
 import sqlite3
@@ -56,14 +57,15 @@ def finish(job, replay=False, track=None):
 def session(job, replay=False, track=None):
     verify_on_exit=False
     engine=diagnostic(job, "session")
+    no_delay=job.runtime.version in ("4.33.1","4.37.0") and os.getenv("RESEARCH_LAB_STOCK")!="1"
     with ExitStack() as stack:
         try:
-            server=stack.enter_context(Server(job,engine))
+            server=stack.enter_context(Server(job,engine,no_delay=no_delay))
             result=server.check()
-            if engine and result["fatal"]:
+            if (engine or no_delay) and result["fatal"]:
                 raise RuntimeError("Optimized worker failed during startup")
         except (OSError,RuntimeError,ValueError,subprocess.SubprocessError):
-            if not engine:
+            if not engine and not no_delay:
                 raise
             stack.close()
             server=stack.enter_context(Server(job))
@@ -157,7 +159,7 @@ def options():
         agent.add_argument("--project",type=Path,help="Directory with the original lean-toolchain")
         agent.add_argument("--lean",choices=RUNTIMES,help="Pin for an isolated draft or built-in case")
     agent=sub.choices["agent"]
-    agent.add_argument("--track",type=ledger.label,help="Research track to store this check under")
+    agent.add_argument("--track",type=ledger.track_label,help="Research track to store this check under")
     agent.add_argument("--once",action="store_true",help="Only a fresh verification, no LSP")
     agent.add_argument("--replay",action="store_true",help="Replay as part of finish")
     new=sub.add_parser("new",help="Copy an immutable example into a new isolated job")
